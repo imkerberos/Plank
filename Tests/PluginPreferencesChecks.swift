@@ -38,6 +38,7 @@ struct PluginPreferencesChecks {
         precondition(usage.credits?.hasCredits == true)
         precondition(usage.credits?.unlimited == false)
         precondition(usage.credits?.balance == "123.4227445000")
+        precondition(usage.credits?.displayBalance == "123.4")
         let resets = try! CodexUsageResponse.decode(Data(#"{"rate_limit":{"primary_window":{"used_percent":10}},"rate_limit_reset_credits":{"available_count":2,"applicable_available_count":1}}"#.utf8))
         precondition(resets.rateLimitResetCredits?.availableCount == 2)
         precondition(usage.rateLimitResetCredits == nil)

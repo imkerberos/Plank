@@ -10,6 +10,11 @@ struct CodexUsageResponse: Decodable, Sendable {
         let hasCredits: Bool?
         let unlimited: Bool?
         let balance: String?
+
+        var displayBalance: String? {
+            guard let balance, let value = Double(balance), value.isFinite else { return balance }
+            return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
+        }
     }
 
     struct ResetCredits: Decodable, Sendable {

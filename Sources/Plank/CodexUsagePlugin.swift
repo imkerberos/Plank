@@ -128,7 +128,7 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
         guard let credits else { return "—" }
         if credits.unlimited == true { return "∞" }
-        if let balance = credits.balance, !balance.isEmpty { return balance }
+        if let balance = credits.displayBalance, !balance.isEmpty { return balance }
         return credits.hasCredits == false ? "0" : "—"
     }
 
@@ -136,7 +136,7 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
         guard let credits else { return "Unavailable" }
         if credits.unlimited == true { return "Unlimited" }
-        if let balance = credits.balance, !balance.isEmpty { return balance }
+        if let balance = credits.displayBalance, !balance.isEmpty { return balance }
         return credits.hasCredits == false ? "0" : "Unavailable"
     }
 
@@ -314,7 +314,7 @@ private struct CodexUsageDetails: View {
         let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
         guard let credits else { return "Unavailable" }
         if credits.unlimited == true { return "Unlimited" }
-        if let balance = credits.balance, !balance.isEmpty { return balance }
+        if let balance = credits.displayBalance, !balance.isEmpty { return balance }
         return credits.hasCredits == false ? "0" : "Unavailable"
     }
 

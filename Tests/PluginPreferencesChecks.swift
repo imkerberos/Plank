@@ -32,9 +32,12 @@ struct PluginPreferencesChecks {
         print("Passed: migration, independent instances and order, persistent empty panel, launcher validation, persistence and sorting, taskbar settings compatibility, panel height presets and bounds, application discovery and search, Dock rollback and recovery, reserved window geometry, fixed panel geometry, mounted disk classification and settings")
     }
     static func testCodexUsage() {
-        let data = Data(#"{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":46,"limit_window_seconds":18000,"reset_at":1792733255},"secondary_window":{"used_percent":23,"limit_window_seconds":604800,"reset_after_seconds":60}}}"#.utf8)
+        let data = Data(#"{"plan_type":"plus","credits":{"has_credits":true,"unlimited":false,"balance":"123.4227445000"},"rate_limit":{"primary_window":{"used_percent":46,"limit_window_seconds":18000,"reset_at":1792733255},"secondary_window":{"used_percent":23,"limit_window_seconds":604800,"reset_after_seconds":60}}}"#.utf8)
         let usage = try! CodexUsageResponse.decode(data)
         precondition(usage.planType == "plus")
+        precondition(usage.credits?.hasCredits == true)
+        precondition(usage.credits?.unlimited == false)
+        precondition(usage.credits?.balance == "123.4227445000")
         let resets = try! CodexUsageResponse.decode(Data(#"{"rate_limit":{"primary_window":{"used_percent":10}},"rate_limit_reset_credits":{"available_count":2,"applicable_available_count":1}}"#.utf8))
         precondition(resets.rateLimitResetCredits?.availableCount == 2)
         precondition(usage.rateLimitResetCredits == nil)

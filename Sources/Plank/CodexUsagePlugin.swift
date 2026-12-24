@@ -115,11 +115,29 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         button.primaryRemaining = state.usage?.rateLimit?.primaryWindow?.remaining
         button.weeklyRemaining = state.usage?.rateLimit?.secondaryWindow?.remaining
         button.hasError = state.error != nil
-        button.needsDisplay = true
+        button.creditsText = creditsPanelText
         let primary = button.primaryRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
         let weekly = button.weeklyRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
-        button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining")
-        button.toolTip = "Codex · Remaining quota" + (state.error.map { " · \($0)" } ?? "")
+        let creditsLeft = creditsLeftText
+        button.needsDisplay = true
+        button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining, Credits left \(creditsLeft), Credits total unavailable")
+        button.toolTip = "Codex · Credits left: \(creditsLeft) · Total unavailable" + (state.error.map { " · \($0)" } ?? "")
+    }
+
+    private var creditsPanelText: String {
+        let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
+        guard let credits else { return "—" }
+        if credits.unlimited == true { return "∞" }
+        if let balance = credits.balance, !balance.isEmpty { return balance }
+        return credits.hasCredits == false ? "0" : "—"
+    }
+
+    private var creditsLeftText: String {
+        let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
+        guard let credits else { return "Unavailable" }
+        if credits.unlimited == true { return "Unlimited" }
+        if let balance = credits.balance, !balance.isEmpty { return balance }
+        return credits.hasCredits == false ? "0" : "Unavailable"
     }
 
     @objc private func togglePopover() {
@@ -196,21 +214,24 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
     }
 }
 
-/// Draw both quota rows inside one native button so the whole display remains clickable.
+/// Draw the quota and credits rows inside one native button so the whole display remains clickable.
 @MainActor
 private final class CodexUsageButton: PanelMenuButton {
     var primaryRemaining: Double?
     var weeklyRemaining: Double?
+    var creditsText: String?
     var hasError = false
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let rowHeight = min(18, bounds.height / 2)
+        let rowHeight = min(18, bounds.height / 3)
         let font = NSFont.monospacedDigitSystemFont(ofSize: rowHeight < 15 ? 9 : 11, weight: .medium)
-        let top = bounds.midY + (isFlipped ? -rowHeight : rowHeight) / 2
-        let bottom = bounds.midY + (isFlipped ? rowHeight : -rowHeight) / 2
+        let top = bounds.midY + (isFlipped ? -rowHeight : rowHeight)
+        let middle = bounds.midY
+        let bottom = bounds.midY + (isFlipped ? rowHeight : -rowHeight)
         drawRow("5h", remaining: primaryRemaining, centerY: top, font: font)
-        drawRow("W", remaining: weeklyRemaining, centerY: bottom, font: font)
+        drawRow("W", remaining: weeklyRemaining, centerY: middle, font: font)
+        drawTextRow("C", text: creditsText ?? "—", centerY: bottom, font: font)
     }
 
     private func drawRow(_ title: String, remaining: Double?, centerY: CGFloat, font: NSFont) {
@@ -230,6 +251,15 @@ private final class CodexUsageButton: PanelMenuButton {
         let size = (percent as NSString).size(withAttributes: attributes)
         (percent as NSString).draw(at: NSPoint(x: bounds.width - 5 - size.width, y: centerY - textHeight / 2), withAttributes: attributes)
     }
+
+    private func drawTextRow(_ title: String, text: String, centerY: CGFloat, font: NSFont) {
+        let color: NSColor = hasError ? .systemOrange : .labelColor
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        let titleHeight = (title as NSString).size(withAttributes: attributes).height
+        (title as NSString).draw(at: NSPoint(x: 5, y: centerY - titleHeight / 2), withAttributes: attributes)
+        let size = (text as NSString).size(withAttributes: attributes)
+        (text as NSString).draw(at: NSPoint(x: bounds.width - 5 - size.width, y: centerY - size.height / 2), withAttributes: attributes)
+    }
 }
 
 private struct CodexUsageDetails: View {
@@ -248,6 +278,21 @@ private struct CodexUsageDetails: View {
                     .foregroundStyle(.secondary)
             }
             .font(.system(size: 12))
+            HStack {
+                Text("Credits left")
+                Spacer()
+                Text(creditsLeftText)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .font(.system(size: 12))
+            HStack {
+                Text("Credits total")
+                Spacer()
+                Text("Unavailable")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.system(size: 12))
             if let error = state.error {
                 Text((state.usage == nil ? "" : "Last successful data · ") + error)
                     .font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -263,6 +308,14 @@ private struct CodexUsageDetails: View {
         }
         .font(.system(size: 12))
         .padding(.horizontal, 20).padding(.vertical, 14).frame(width: 320)
+    }
+
+    private var creditsLeftText: String {
+        let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
+        guard let credits else { return "Unavailable" }
+        if credits.unlimited == true { return "Unlimited" }
+        if let balance = credits.balance, !balance.isEmpty { return balance }
+        return credits.hasCredits == false ? "0" : "Unavailable"
     }
 
     private func quotaRow(_ title: String, window: CodexUsageResponse.Window?, weekly: Bool) -> some View {

@@ -160,7 +160,7 @@ A source audit identifies one explicitly loaded private macOS function, plus sev
 
 The audit found no direct use of private `CGS*`/`SLS*` window-server or Spaces functions. Window enumeration uses public `CGWindowListCopyWindowInfo`; window adjustment uses public Accessibility APIs. AppKit panels, `NSWorkspace`, `NSAppleScript` automation of Finder/System Events, and service-management APIs are not private APIs merely because they affect other applications or require permission.
 
-The Codex Usage plugin also depends on the non-public ChatGPT web endpoint `/backend-api/wham/usage` and its response schema. This is a remote service dependency, not a macOS private API.
+The Codex Usage plugin also depends on the non-public ChatGPT web endpoint `/backend-api/wham/usage` and its response schema, including the `credits.balance` field. The endpoint reports the current credits balance but no total credits allowance, so the UI does not infer a total. This is a remote service dependency, not a macOS private API.
 
 After a macOS upgrade, verify Show Desktop toggle/restore, badge reads, full-screen exclusions, and Dock hide/restore independently. Build success alone does not validate these runtime contracts.
 

@@ -3,7 +3,14 @@ import Foundation
 struct CodexUsageResponse: Decodable, Sendable {
     let planType: String?
     let rateLimit: RateLimit?
+    let credits: Credits?
     let rateLimitResetCredits: ResetCredits?
+
+    struct Credits: Decodable, Sendable {
+        let hasCredits: Bool?
+        let unlimited: Bool?
+        let balance: String?
+    }
 
     struct ResetCredits: Decodable, Sendable {
         let availableCount: Int?
@@ -12,6 +19,7 @@ struct CodexUsageResponse: Decodable, Sendable {
     struct RateLimit: Decodable, Sendable {
         let primaryWindow: Window?
         let secondaryWindow: Window?
+        let credits: Credits?
     }
 
     struct Window: Decodable, Sendable {

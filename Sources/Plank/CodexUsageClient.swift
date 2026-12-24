@@ -10,9 +10,18 @@ struct CodexUsageResponse: Decodable, Sendable {
         let hasCredits: Bool?
         let unlimited: Bool?
         let balance: String?
+        let total: String?
 
         var displayBalance: String? {
-            guard let balance, let value = Double(balance), value.isFinite else { return balance }
+            Self.displayNumber(balance)
+        }
+
+        var displayTotal: String? {
+            Self.displayNumber(total)
+        }
+
+        private static func displayNumber(_ raw: String?) -> String? {
+            guard let raw, let value = Double(raw), value.isFinite else { return raw }
             return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
         }
     }

@@ -118,10 +118,10 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         button.creditsText = creditsPanelText
         let primary = button.primaryRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
         let weekly = button.weeklyRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
-        let creditsLeft = creditsLeftText
+        let credits = creditsSummaryText
         button.needsDisplay = true
-        button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining, Credits left \(creditsLeft), Credits total unavailable")
-        button.toolTip = "Codex · Credits left: \(creditsLeft) · Total unavailable" + (state.error.map { " · \($0)" } ?? "")
+        button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining, Credits \(credits)")
+        button.toolTip = "Codex · Credits \(credits)" + (state.error.map { " · \($0)" } ?? "")
     }
 
     private var creditsPanelText: String {
@@ -132,12 +132,11 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         return credits.hasCredits == false ? "0" : "—"
     }
 
-    private var creditsLeftText: String {
+    private var creditsSummaryText: String {
         let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
-        guard let credits else { return "Unavailable" }
-        if credits.unlimited == true { return "Unlimited" }
-        if let balance = credits.displayBalance, !balance.isEmpty { return balance }
-        return credits.hasCredits == false ? "0" : "Unavailable"
+        let balance = credits?.displayBalance.flatMap { $0.isEmpty ? nil : $0 } ?? "Unavailable"
+        let total = credits?.displayTotal.flatMap { $0.isEmpty ? nil : $0 } ?? "Unavailable"
+        return "\(balance)/\(total)"
     }
 
     @objc private func togglePopover() {
@@ -279,18 +278,11 @@ private struct CodexUsageDetails: View {
             }
             .font(.system(size: 12))
             HStack {
-                Text("Credits left")
+                Text("Credits")
                 Spacer()
-                Text(creditsLeftText)
+                Text(creditsSummaryText)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-            }
-            .font(.system(size: 12))
-            HStack {
-                Text("Credits total")
-                Spacer()
-                Text("Unavailable")
-                    .foregroundStyle(.secondary)
             }
             .font(.system(size: 12))
             if let error = state.error {
@@ -310,12 +302,11 @@ private struct CodexUsageDetails: View {
         .padding(.horizontal, 20).padding(.vertical, 14).frame(width: 320)
     }
 
-    private var creditsLeftText: String {
+    private var creditsSummaryText: String {
         let credits = state.usage?.credits ?? state.usage?.rateLimit?.credits
-        guard let credits else { return "Unavailable" }
-        if credits.unlimited == true { return "Unlimited" }
-        if let balance = credits.displayBalance, !balance.isEmpty { return balance }
-        return credits.hasCredits == false ? "0" : "Unavailable"
+        let balance = credits?.displayBalance.flatMap { $0.isEmpty ? nil : $0 } ?? "Unavailable"
+        let total = credits?.displayTotal.flatMap { $0.isEmpty ? nil : $0 } ?? "Unavailable"
+        return "\(balance)/\(total)"
     }
 
     private func quotaRow(_ title: String, window: CodexUsageResponse.Window?, weekly: Bool) -> some View {

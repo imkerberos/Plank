@@ -47,7 +47,10 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
     func setPanelHeight(_ value: CGFloat) { height.constant = PanelMetrics.buttonSize(for: value) }
 
     func refresh() {
-        let newPath = PluginPreferences.configuration(id)?.codexHomePath
+        let configuration = PluginPreferences.configuration(id)
+        let newPath = configuration?.codexHomePath
+        button.showsCredits = configuration?.codexShowsCredits ?? true
+        updateLabel()
         let changed = path != newPath
         path = newPath
         if changed {
@@ -120,8 +123,8 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         let weekly = button.weeklyRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
         let credits = creditsSummaryText
         button.needsDisplay = true
-        button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining, Credits \(credits)")
-        button.toolTip = "Codex · Credits \(credits)" + (state.error.map { " · \($0)" } ?? "")
+        button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining" + (button.showsCredits ? ", Credits \(credits)" : ""))
+        button.toolTip = "Codex · Remaining quota" + (button.showsCredits ? " · Credits \(credits)" : "") + (state.error.map { " · \($0)" } ?? "")
     }
 
     private var creditsPanelText: String {
@@ -219,18 +222,22 @@ private final class CodexUsageButton: PanelMenuButton {
     var primaryRemaining: Double?
     var weeklyRemaining: Double?
     var creditsText: String?
+    var showsCredits = true
     var hasError = false
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let rowHeight = min(18, bounds.height / 3)
+        let rowHeight = min(18, bounds.height / (showsCredits ? 3 : 2))
         let font = NSFont.monospacedDigitSystemFont(ofSize: rowHeight < 15 ? 9 : 11, weight: .medium)
-        let top = bounds.midY + (isFlipped ? -rowHeight : rowHeight)
-        let middle = bounds.midY
-        let bottom = bounds.midY + (isFlipped ? rowHeight : -rowHeight)
-        drawRow("5h", remaining: primaryRemaining, centerY: top, font: font)
-        drawRow("W", remaining: weeklyRemaining, centerY: middle, font: font)
-        drawTextRow("C", text: creditsText ?? "—", centerY: bottom, font: font)
+        let direction: CGFloat = isFlipped ? -1 : 1
+        if showsCredits {
+            drawRow("5h", remaining: primaryRemaining, centerY: bounds.midY + direction * rowHeight, font: font)
+            drawRow("W", remaining: weeklyRemaining, centerY: bounds.midY, font: font)
+            drawTextRow("C", text: creditsText ?? "—", centerY: bounds.midY - direction * rowHeight, font: font)
+        } else {
+            drawRow("5h", remaining: primaryRemaining, centerY: bounds.midY + direction * rowHeight / 2, font: font)
+            drawRow("W", remaining: weeklyRemaining, centerY: bounds.midY - direction * rowHeight / 2, font: font)
+        }
     }
 
     private func drawRow(_ title: String, remaining: Double?, centerY: CGFloat, font: NSFont) {
@@ -337,18 +344,25 @@ private struct CodexUsageDetails: View {
 @MainActor
 private final class CodexUsageSettings: PluginSettingsContent {
     private let path = NSTextField()
+    private let showCredits = NSButton(checkboxWithTitle: "Show credits in Panel", target: nil, action: nil)
     init(configuration: PluginConfiguration) {
         super.init(sectionTitle: "Codex Usage", windowHeight: 480)
+        showCredits.state = (configuration.codexShowsCredits ?? true) ? .on : .off
+        showCredits.target = self
+        showCredits.action = #selector(requestSave)
         path.stringValue = configuration.codexHomePath ?? ""
         path.placeholderString = "CODEX_HOME or ~/.codex"
         path.target = self
         path.action = #selector(requestSave)
         path.widthAnchor.constraint(equalToConstant: 250).isActive = true
-        options = [SettingsUI.row("Codex home", control: path),
+        options = [showCredits,
+                   SettingsUI.help("Show or hide the credits row beneath W in the panel. Credits remain available in the usage popover."),
+                   SettingsUI.row("Codex home", control: path),
                    SettingsUI.help("Optional directory containing auth.json. Press Return to apply. Otherwise uses Plank’s CODEX_HOME environment or ~/.codex. Apps launched from Finder may not inherit your shell environment."),
                    SettingsUI.help("Reads existing OAuth credentials before each request. Refreshes every 5 minutes, with backoff on errors. No Codex process is started. Sign in again through Codex if authentication expires.")]
     }
     override func save(to configuration: inout PluginConfiguration) {
+        configuration.codexShowsCredits = showCredits.state == .on
         let value = path.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         configuration.codexHomePath = value.isEmpty ? nil : value
     }

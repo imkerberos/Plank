@@ -179,7 +179,7 @@ The icon switches to the gray macOS disk icon and is disabled when no matching v
 
 ### Codex Usage
 
-Add **Codex Usage** from **Plugins… → Add…**. The panel shows **5h**, **W**, and **C** rows; the first two have remaining-quota progress bars followed by the remaining percentage, and **C** shows the remaining credits balance. Click it for a compact **5h / Weekly** menu showing remaining percentages, reset times, available limit resets, and `Credits balance/total` (using `Unavailable` when total is missing), plus a **Refresh** button.
+Add **Codex Usage** from **Plugins… → Add…**. The panel shows **5h** and **W** rows with remaining-quota progress bars and percentages. In the plugin settings, **Show credits in Panel** controls the **C** row beneath **W**, which shows the remaining credits balance. Click the plugin for a compact **5h / Weekly** menu showing remaining percentages, reset times, available limit resets, and `Credits balance/total` (using `Unavailable` when total is missing), plus a **Refresh** button.
 
 Sign in through Codex CLI or Desktop first. Before each request, Plank reads OAuth credentials from `auth.json` in its `CODEX_HOME` environment directory, falling back to `~/.codex`. In plugin settings you can specify a different Codex home directory; press Return to apply it. Finder-launched apps may not inherit shell environment variables. Keychain-only credentials and API-key authentication are not supported. Plank does not modify credentials, refresh OAuth tokens, store tokens in preferences, or start Codex CLI/App Server. If sign-in expires, sign in again through Codex and refresh.
 

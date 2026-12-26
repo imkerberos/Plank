@@ -22,6 +22,7 @@ struct PluginConfiguration: Codable, Equatable, Identifiable {
     var folderPath: String?
     var disksHideWhenEmpty: Bool?
     var codexHomePath: String?
+    var codexShowsCredits: Bool?
 
     var imenuShowsIcons: Bool { imenuViewMode == "icons" }
 

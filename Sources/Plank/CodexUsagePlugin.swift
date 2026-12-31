@@ -267,10 +267,10 @@ private final class CodexUsageButton: PanelMenuButton {
     }
 
     private func drawRing(remaining: Double) {
-        let side = min(bounds.width, bounds.height)
+        let diameter = PanelMetrics.utilityIconSize(for: min(bounds.width, bounds.height))
         let center = NSPoint(x: bounds.midX, y: bounds.midY)
-        let stroke = max(2, side * 0.075)
-        let radius = side * 0.46 - stroke / 2
+        let stroke = max(2, diameter * 0.08)
+        let radius = (diameter - stroke) / 2
         let track = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius,
                                                 width: radius * 2, height: radius * 2))
         track.lineWidth = stroke
@@ -288,7 +288,7 @@ private final class CodexUsageButton: PanelMenuButton {
         }
 
         let text = "\(Int(remaining.rounded()))%" as NSString
-        let font = NSFont.monospacedDigitSystemFont(ofSize: side * (text.length == 4 ? 0.235 : 0.29), weight: .semibold)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: diameter * (text.length == 4 ? 0.255 : 0.315), weight: .semibold)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: hasError ? NSColor.systemOrange : NSColor.labelColor]
         let size = text.size(withAttributes: attributes)
         text.draw(at: NSPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attributes)

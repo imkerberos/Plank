@@ -23,6 +23,7 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
     private var active = false
     private var path: String?
     private var failures = 0
+    private var width: NSLayoutConstraint!
     private var height: NSLayoutConstraint!
     var view: NSView { button }
 
@@ -36,7 +37,8 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         button.action = #selector(togglePopover)
         button.translatesAutoresizingMaskIntoConstraints = false
         height = button.heightAnchor.constraint(equalToConstant: 44)
-        NSLayoutConstraint.activate([button.widthAnchor.constraint(equalToConstant: 126), height])
+        width = button.widthAnchor.constraint(equalToConstant: 126)
+        NSLayoutConstraint.activate([width, height])
         button.setAccessibilityLabel("Codex usage details")
         popover.animates = false
         popover.behavior = .applicationDefined
@@ -44,13 +46,19 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
         popover.contentViewController = NSHostingController(rootView: CodexUsageDetails(state: state) { [weak self] in self?.fetch() })
     }
 
-    func setPanelHeight(_ value: CGFloat) { height.constant = PanelMetrics.buttonSize(for: value) }
+    func setPanelHeight(_ value: CGFloat) {
+        height.constant = PanelMetrics.buttonSize(for: value)
+        updateWidth()
+    }
+
+    private func updateWidth() {
+        width.constant = button.ringRemaining == nil ? 126 : height.constant
+    }
 
     func refresh() {
         let configuration = PluginPreferences.configuration(id)
         let newPath = configuration?.codexHomePath
         button.showsCredits = configuration?.codexShowsCredits ?? true
-        updateLabel()
         let changed = path != newPath
         path = newPath
         if changed {
@@ -58,6 +66,7 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
             state.loading = false; state.usage = nil; state.updatedAt = nil; state.error = nil
             failures = 0
         }
+        updateLabel()
         guard !active || changed else { return }
         active = true
         if wakeObserver == nil {
@@ -115,14 +124,22 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
     }
 
     private func updateLabel() {
+        button.ringRemaining = state.usage?.proWeeklyWindow?.remaining
+        updateWidth()
+        button.hasError = state.error != nil
+        button.needsDisplay = true
+        if let remaining = button.ringRemaining {
+            let summary = "Weekly \(Int(remaining.rounded()))% remaining"
+            button.setAccessibilityValue(summary)
+            button.toolTip = "Codex · " + summary + (state.error.map { " · \($0)" } ?? "")
+            return
+        }
         button.primaryRemaining = state.usage?.rateLimit?.primaryWindow?.remaining
         button.weeklyRemaining = state.usage?.rateLimit?.secondaryWindow?.remaining
-        button.hasError = state.error != nil
         button.creditsText = creditsPanelText
         let primary = button.primaryRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
         let weekly = button.weeklyRemaining.map { "\(Int($0.rounded()))%" } ?? "unavailable"
         let credits = creditsSummaryText
-        button.needsDisplay = true
         button.setAccessibilityValue("5h \(primary) remaining, Weekly \(weekly) remaining" + (button.showsCredits ? ", Credits \(credits)" : ""))
         button.toolTip = "Codex · Remaining quota" + (button.showsCredits ? " · Credits \(credits)" : "") + (state.error.map { " · \($0)" } ?? "")
     }
@@ -219,6 +236,7 @@ final class CodexUsagePlugin: NSObject, PanelPlugin, NSPopoverDelegate {
 /// Draw the quota and credits rows inside one native button so the whole display remains clickable.
 @MainActor
 private final class CodexUsageButton: PanelMenuButton {
+    var ringRemaining: Double?
     var primaryRemaining: Double?
     var weeklyRemaining: Double?
     var creditsText: String?
@@ -227,6 +245,10 @@ private final class CodexUsageButton: PanelMenuButton {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        if let ringRemaining {
+            drawRing(remaining: ringRemaining)
+            return
+        }
         let rowHeight = min(18, bounds.height / (showsCredits ? 3 : 2))
         let font = NSFont.monospacedDigitSystemFont(ofSize: rowHeight < 15 ? 9 : 11, weight: .medium)
         let direction: CGFloat = isFlipped ? -1 : 1
@@ -240,6 +262,38 @@ private final class CodexUsageButton: PanelMenuButton {
         }
     }
 
+    private func progressColor(_ remaining: Double) -> NSColor {
+        hasError ? .systemOrange : remaining <= 10 ? .systemRed : .controlAccentColor
+    }
+
+    private func drawRing(remaining: Double) {
+        let side = min(bounds.width, bounds.height)
+        let center = NSPoint(x: bounds.midX, y: bounds.midY)
+        let stroke = max(2, side * 0.075)
+        let radius = side * 0.46 - stroke / 2
+        let track = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius,
+                                                width: radius * 2, height: radius * 2))
+        track.lineWidth = stroke
+        NSColor.labelColor.withAlphaComponent(0.13).setStroke()
+        track.stroke()
+        if remaining > 0 {
+            let arc = NSBezierPath()
+            let start: CGFloat = isFlipped ? -90 : 90
+            arc.appendArc(withCenter: center, radius: radius, startAngle: start,
+                          endAngle: start + (isFlipped ? 1 : -1) * 3.6 * remaining, clockwise: !isFlipped)
+            arc.lineWidth = stroke
+            arc.lineCapStyle = .round
+            progressColor(remaining).setStroke()
+            arc.stroke()
+        }
+
+        let text = "\(Int(remaining.rounded()))%" as NSString
+        let font = NSFont.monospacedDigitSystemFont(ofSize: side * (text.length == 4 ? 0.235 : 0.29), weight: .semibold)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: hasError ? NSColor.systemOrange : NSColor.labelColor]
+        let size = text.size(withAttributes: attributes)
+        text.draw(at: NSPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attributes)
+    }
+
     private func drawRow(_ title: String, remaining: Double?, centerY: CGFloat, font: NSFont) {
         let color: NSColor = hasError ? .systemOrange : .labelColor
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
@@ -249,7 +303,7 @@ private final class CodexUsageButton: PanelMenuButton {
         NSColor.labelColor.withAlphaComponent(0.13).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 3, yRadius: 3).fill()
         if let remaining {
-            (hasError ? NSColor.systemOrange : remaining <= 10 ? .systemRed : .controlAccentColor).setFill()
+            progressColor(remaining).setFill()
             let fill = NSRect(x: bar.minX, y: bar.minY, width: bar.width * min(100, max(0, remaining)) / 100, height: bar.height)
             NSBezierPath(roundedRect: fill, xRadius: 3, yRadius: 3).fill()
         }
@@ -274,8 +328,15 @@ private struct CodexUsageDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            quotaRow("5h", window: state.usage?.rateLimit?.primaryWindow, weekly: false)
-            quotaRow("Weekly", window: state.usage?.rateLimit?.secondaryWindow, weekly: true)
+            if let weekly = state.usage?.proWeeklyWindow {
+                if let primary = state.usage?.rateLimit?.primaryWindow, primary.limitWindowSeconds == 18000 {
+                    quotaRow("5h", window: primary, weekly: false)
+                }
+                quotaRow("Weekly", window: weekly, weekly: true)
+            } else {
+                quotaRow("5h", window: state.usage?.rateLimit?.primaryWindow, weekly: false)
+                quotaRow("Weekly", window: state.usage?.rateLimit?.secondaryWindow, weekly: true)
+            }
             Divider()
             HStack {
                 Text("Usage limit resets")
@@ -356,7 +417,7 @@ private final class CodexUsageSettings: PluginSettingsContent {
         path.action = #selector(requestSave)
         path.widthAnchor.constraint(equalToConstant: 250).isActive = true
         options = [showCredits,
-                   SettingsUI.help("Show or hide the credits row beneath W in the panel. Credits remain available in the usage popover."),
+                   SettingsUI.help("Show or hide credits beneath W in the two-bar layout. The Pro ring shows weekly quota only. Credits remain available in the usage popover."),
                    SettingsUI.row("Codex home", control: path),
                    SettingsUI.help("Optional directory containing auth.json. Press Return to apply. Otherwise uses Plank’s CODEX_HOME environment or ~/.codex. Apps launched from Finder may not inherit your shell environment."),
                    SettingsUI.help("Reads existing OAuth credentials before each request. Refreshes every 5 minutes, with backoff on errors. No Codex process is started. Sign in again through Codex if authentication expires.")]

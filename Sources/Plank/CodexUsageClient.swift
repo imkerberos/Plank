@@ -6,6 +6,17 @@ struct CodexUsageResponse: Decodable, Sendable {
     let credits: Credits?
     let rateLimitResetCredits: ResetCredits?
 
+    var proWeeklyWindow: Window? {
+        guard let plan = planType?.lowercased(), plan == "pro" || plan == "prolite",
+              let limit = rateLimit else { return nil }
+        let windows = [limit.primaryWindow, limit.secondaryWindow].compactMap { $0 }
+        if let weekly = windows.first(where: { $0.limitWindowSeconds == 7 * 86400 }) {
+            return weekly
+        }
+        // A single Pro window can arrive without duration metadata.
+        return windows.count == 1 && windows[0].limitWindowSeconds == nil ? windows[0] : nil
+    }
+
     struct Credits: Decodable, Sendable {
         let hasCredits: Bool?
         let unlimited: Bool?

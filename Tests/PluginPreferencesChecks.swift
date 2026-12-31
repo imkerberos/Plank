@@ -35,6 +35,19 @@ struct PluginPreferencesChecks {
         let data = Data(#"{"plan_type":"plus","credits":{"has_credits":true,"unlimited":false,"balance":"123.4227445000","total":"456.78"},"rate_limit":{"primary_window":{"used_percent":46,"limit_window_seconds":18000,"reset_at":1792733255},"secondary_window":{"used_percent":23,"limit_window_seconds":604800,"reset_after_seconds":60}}}"#.utf8)
         let usage = try! CodexUsageResponse.decode(data)
         precondition(usage.planType == "plus")
+        precondition(usage.proWeeklyWindow == nil)
+        func ring(_ plan: String, _ windows: String) -> Double? {
+            let json = #"{"plan_type":"\#(plan)","rate_limit":{\#(windows)}}"#
+            return try! CodexUsageResponse.decode(Data(json.utf8)).proWeeklyWindow?.remaining
+        }
+        let weekly = #""primary_window":{"used_percent":27,"limit_window_seconds":604800}"#
+        precondition(ring("prolite", weekly) == 73)
+        precondition(ring("plus", weekly) == nil)
+        precondition(ring("pro", #""secondary_window":{"used_percent":100,"limit_window_seconds":604800}"#) == 0)
+        precondition(ring("Pro", #""primary_window":{"used_percent":0}"#) == 100)
+        let short = #""primary_window":{"used_percent":10,"limit_window_seconds":18000}"#
+        precondition(ring("pro", short) == nil)
+        precondition(ring("pro", short + #","secondary_window":{"used_percent":60,"limit_window_seconds":604800}"#) == 40)
         precondition(usage.credits?.hasCredits == true)
         precondition(usage.credits?.unlimited == false)
         precondition(usage.credits?.balance == "123.4227445000")
